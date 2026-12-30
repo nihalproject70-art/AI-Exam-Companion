@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user is accessing their own data
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Rules for User Profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+
+    // Rules for Practice History
+    match /practice_history/{document} {
+      // Allow create if the new document's userId matches the authenticated user
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      
+      // Allow read, update, delete if the resource's userId matches the authenticated user
+      // Note: For queries to work, the query constraints must also match these rules
+      allow read, update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || request.auth.uid == resource.data.userId);
+    }
+  }
+}
